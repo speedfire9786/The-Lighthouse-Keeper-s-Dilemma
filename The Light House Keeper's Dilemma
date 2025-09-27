@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Lighthouse Keeper's Dilemma</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Configure Tailwind for Inter font and custom colors -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        // Updated for a 'colorful crisis' theme
+                        'primary-dark': '#1f1130', // Deep purple/crisis background
+                        'sea-storm': '#2d2040',    // Slightly lighter purple background for crisis panel
+                        'fuel-yellow': '#ffc300',  // Brighter Yellow
+                        'health-red': '#ff4136',   // Vibrant Red
+                        'morale-blue': '#0074d9',  // Bright Blue
+                        'accent-green': '#2ecc71', // Bright Green for timer/victory
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #0d0d1a; /* Very dark stormy purple/blue */
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 1rem;
+        }
+
+        /* Custom styling for the game panel to look like old, weathered metal */
+        .game-panel {
+            background: linear-gradient(145deg, #3d2b59, #291c42); /* Dark, intense purple gradient */
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6), inset 0 0 20px rgba(255, 255, 255, 0.15);
+            border: 4px solid #5a4b70;
+            border-radius: 1.5rem;
+            max-width: 900px;
+            width: 100%;
+            color: #f0f0f5; /* Off-white for crisis */
+        }
+
+        .resource-bar-container {
+            height: 1.75rem; /* Slightly larger bar */
+            background-color: #1f1130;
+            border-radius: 0.75rem;
+            overflow: hidden;
+            box-shadow: inset 0 3px 5px rgba(0, 0, 0, 0.8);
+        }
+
+        .resource-bar {
+            height: 100%;
+            transition: width 0.5s ease-in-out, background-color 0.5s;
+        }
+
+        .choice-button {
+            transition: all 0.2s ease-in-out;
+            background-color: #5a4b70; /* Button base color */
+            color: #f0f0f5;
+            border: 2px solid #9b59b6; /* Brighter border */
+            box-shadow: 0 6px #341f53; /* Deeper shadow */
+            cursor: pointer;
+            text-shadow: 1px 1px 2px #000;
+        }
+
+        .choice-button:hover {
+            background-color: #6c5a85;
+            box-shadow: 0 8px #341f53;
+            transform: translateY(-3px);
+        }
+
+        .choice-button:active {
+            background-color: #4a3c61;
+            box-shadow: 0 2px #341f53;
+            transform: translateY(2px);
+        }
+
+        /* Modal for End Game */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.95);
+            z-index: 50;
+            display: none; /* Controlled by JS */
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background: linear-gradient(180deg, #1f1130, #3d2b59);
+            padding: 2.5rem;
+            border-radius: 1.5rem;
+            border: 3px solid white; /* Will be overwritten by JS on loss/win */
+            box-shadow: 0 0 50px rgba(255, 65, 54, 0.8); /* Default loss shadow */
+            text-align: center;
+            max-width: 90%;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Game Container -->
+    <div id="game-container" class="game-panel p-6 sm:p-8">
+
+        <h1 class="text-3xl font-bold mb-4 text-center text-fuel-yellow">The Lighthouse Keeper's Dilemma</h1>
+        <p class="text-center text-sm mb-6 opacity-80">Keep the Light, the Structure, and your Mind intact until rescue arrives.</p>
+
+        <!-- Resource Displays -->
+        <div id="resources-panel" class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+
+            <!-- Light Fuel -->
+            <div class="p-3 bg-primary-dark rounded-xl shadow-inner border border-yellow-500/30">
+                <div class="flex justify-between items-center mb-1">
+                    <span class="font-medium text-fuel-yellow text-sm">Light Fuel</span>
+                    <span id="fuel-value" class="text-fuel-yellow font-bold text-xl">100%</span>
+                </div>
+                <div class="resource-bar-container">
+                    <div id="fuel-bar" class="resource-bar bg-fuel-yellow" style="width: 100%;"></div>
+                </div>
+            </div>
+
+            <!-- Structural Integrity -->
+            <div class="p-3 bg-primary-dark rounded-xl shadow-inner border border-red-500/30">
+                <div class="flex justify-between items-center mb-1">
+                    <span class="font-medium text-health-red text-sm">Structure Health</span>
+                    <span id="health-value" class="text-health-red font-bold text-xl">100%</span>
+                </div>
+                <div class="resource-bar-container">
+                    <div id="health-bar" class="resource-bar bg-health-red" style="width: 100%;"></div>
+                </div>
+            </div>
+
+            <!-- Morale / Sanity -->
+            <div class="p-3 bg-primary-dark rounded-xl shadow-inner border border-blue-500/30">
+                <div class="flex justify-between items-center mb-1">
+                    <span class="font-medium text-morale-blue text-sm">Morale</span>
+                    <span id="morale-value" class="text-morale-blue font-bold text-xl">100%</span>
+                </div>
+                <div class="resource-bar-container">
+                    <div id="morale-bar" class="resource-bar bg-morale-blue" style="width: 100%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Timer Display -->
+        <div class="text-center mb-6">
+            <p class="text-xl font-semibold text-gray-400">Rescue Arrives In:</p>
+            <p id="timer" class="text-5xl font-extrabold text-accent-green">120s</p>
+        </div>
+
+        <!-- Crisis Event Panel -->
+        <div id="crisis-panel" class="bg-sea-storm p-5 rounded-xl border-4 border-purple-700/50">
+            <p id="event-description" class="text-xl text-center mb-6 min-h-[5rem] flex items-center justify-center">
+                A sudden, violent storm has hit the coast. The old lighthouse creaks under the strain. You must make a choice to survive the next watch.
+            </p>
+            <div id="choice-buttons" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Choice buttons will be injected here by JS -->
+            </div>
+        </div>
+
+        <button id="start-button" class="w-full mt-8 py-4 text-2xl font-bold bg-accent-green hover:bg-green-500 rounded-lg choice-button border-green-400/80 shadow-lg shadow-green-900/50">
+            Start The Watch
+        </button>
+
+    </div>
+
+    <!-- End Game Modal (Hidden by Default) -->
+    <div id="game-over-modal" class="modal">
+        <div class="modal-content">
+            <h2 id="modal-title" class="text-5xl font-extrabold mb-4 uppercase"></h2>
+            <p id="modal-message" class="text-xl mb-8 font-medium"></p>
+            <button onclick="window.location.reload()" class="choice-button py-4 px-10 rounded-xl text-xl bg-purple-600 hover:bg-purple-700 border-purple-400 shadow-purple-900/70">
+                Start A New Watch
+            </button>
+        </div>
+    </div>
+
+
+    <script>
+        // --- GAME CONSTANTS ---
+        const MAX_RESOURCE = 100;
+        const INITIAL_TIME = 120; // Seconds until rescue
+
+        // Defines the random crises the player will face
+        const CRISIS_EVENTS = [
+            {
+                description: "The main fuel pump is failing. You can either siphon the reserve or focus on patching the structure, but not both.",
+                choices: [
+                    { text: "Siphon Reserve Fuel", changes: { fuel: 25, health: -15, morale: -5 }, result: "You gained valuable fuel, but the stress of the process caused a minor structural fracture." },
+                    { text: "Reinforce Structure", changes: { fuel: -10, health: 15, morale: 5 }, result: "The structure is reinforced, but you missed the window to safely top up the fuel." }
+                ]
+            },
+            {
+                description: "A section of railing has broken off, threatening the lower lens housing. Repairing it means sacrificing your own meager food ration for the next week.",
+                choices: [
+                    { text: "Use Food to Barricade", changes: { health: 20, morale: -20 }, result: "The housing is safe for now, but the knowledge of your diminishing supplies weighs heavily on your spirit." },
+                    { text: "Preserve Rations", changes: { health: -10, morale: 10 }, result: "You feel better knowing you have food, but the integrity of the lens housing is compromised." }
+                ]
+            },
+            {
+                description: "You find a rare, highly volatile oil reserve. Burning it provides incredible light power, but the fumes are toxic and corrode the metal plating faster.",
+                choices: [
+                    { text: "Burn the High-Octane Oil", changes: { fuel: 40, health: -20 }, result: "The light burns fiercely, but the tower is coughing metal dust." },
+                    { text: "Discard the Oil Safely", changes: { fuel: -5, health: 5, morale: 5 }, result: "A minor loss of current fuel, but you've preserved the integrity of the lighthouse and your lungs." }
+                ]
+            },
+            {
+                description: "A crucial pipe bursts. You have just enough material to patch it or create a mental distraction (like a makeshift painting station) to stay focused. Not both.",
+                choices: [
+                    { text: "Patch the Pipe", changes: { health: 15, morale: -10 }, result: "The system is sealed, but the sheer mental focus required leaves you exhausted and low on spirit." },
+                    { text: "Build a Mental Retreat", changes: { health: -10, morale: 20 }, result: "A moment of creative reprieve lifts your mood, but the damaged pipe continues to leak slowly." }
+                ]
+            },
+            {
+                description: "The storm's fury is drowning out the light. To pierce the clouds, you must over-throttle the lamp, risking a major malfunction or fire.",
+                choices: [
+                    { text: "Over-Throttle the Lamp", changes: { fuel: -20, health: -15, morale: 10 }, result: "The light is blinding! You feel a surge of defiant morale, but the strain on the mechanics is audible." },
+                    { text: "Conserve the Lamp", changes: { fuel: 10, health: 5, morale: -15 }, result: "The lamp is safe, but the weak light is a heavy weight on your morale, questioning if you'll be seen." }
+                ]
+            },
+            {
+                description: "You've located a cache of old emergency supplies. It contains either high-quality structural patches or potent but dangerous mood stabilizers.",
+                choices: [
+                    { text: "Take the Structural Patches", changes: { health: 25, morale: -10 }, result: "You feel safer within the walls, but the constant worry about your mental state persists." },
+                    { text: "Take the Mood Stabilizers", changes: { health: -10, morale: 25 }, result: "The world feels brighter, but you know you should have prioritized patching the leaks." }
+                ]
+            }
+        ];
+
+        // --- GAME STATE ---
+        let state = {
+            fuel: MAX_RESOURCE,
+            health: MAX_RESOURCE,
+            morale: MAX_RESOURCE,
+            timeRemaining: INITIAL_TIME,
+            gameActive: false,
+            intervals: []
+        };
+
+        // --- DOM REFERENCES ---
+        const dom = {
+            container: document.getElementById('game-container'),
+            fuelBar: document.getElementById('fuel-bar'),
+            healthBar: document.getElementById('health-bar'),
+            moraleBar: document.getElementById('morale-bar'),
+            fuelValue: document.getElementById('fuel-value'),
+            healthValue: document.getElementById('health-value'),
+            moraleValue: document.getElementById('morale-value'),
+            timerDisplay: document.getElementById('timer'),
+            eventDescription: document.getElementById('event-description'),
+            choiceButtonsContainer: document.getElementById('choice-buttons'),
+            startButton: document.getElementById('start-button'),
+            modal: document.getElementById('game-over-modal'),
+            modalTitle: document.getElementById('modal-title'),
+            modalMessage: document.getElementById('modal-message'),
+            modalContent: document.querySelector('.modal-content') // Need this for border/shadow change
+        };
+
+        // --- CORE GAME FUNCTIONS ---
+
+        /**
+         * Clamps a value between 0 and 100.
+         * @param {number} value
+         * @returns {number} The clamped value.
+         */
+        const clamp = (value) => Math.max(0, Math.min(MAX_RESOURCE, value));
+
+        /**
+         * Updates the visual and internal state of resources.
+         * @param {string} resourceName - 'fuel', 'health', or 'morale'.
+         * @param {number} change - The amount to add or subtract.
+         * @param {boolean} silent - If true, do not check for game over.
+         */
+        const updateResource = (resourceName, change = 0, silent = false) => {
+            let currentValue = state[resourceName];
+            currentValue = clamp(currentValue + change);
+            state[resourceName] = currentValue;
+
+            // Update DOM element
+            const bar = dom[`${resourceName}Bar`];
+            const valueDisplay = dom[`${resourceName}Value`];
+
+            bar.style.width = `${currentValue}%`;
+            valueDisplay.textContent = `${Math.round(currentValue)}%`;
+
+            // Color logic for low resource (now using the bright colors defined in tailwind config)
+            if (currentValue < 25) {
+                 // Add an urgent glow/color change when low
+                bar.style.backgroundColor = '#ff0000'; // Pure red for panic
+            } else if (resourceName === 'fuel') {
+                bar.style.backgroundColor = tailwind.config.theme.extend.colors['fuel-yellow'];
+            } else if (resourceName === 'health') {
+                bar.style.backgroundColor = tailwind.config.theme.extend.colors['health-red'];
+            } else if (resourceName === 'morale') {
+                bar.style.backgroundColor = tailwind.config.theme.extend.colors['morale-blue'];
+            }
+
+            if (!silent && state.gameActive && currentValue === 0) {
+                checkGameOver();
+            }
+        };
+
+        /**
+         * Periodically drains resources and updates the timer.
+         */
+        const drainResources = () => {
+            if (!state.gameActive) return;
+
+            // Passive decay over time (e.g., every 5 seconds)
+            const decay = {
+                fuel: -1,
+                health: -0.5,
+                morale: -1
+            };
+
+            updateResource('fuel', decay.fuel);
+            updateResource('health', decay.health);
+            updateResource('morale', decay.morale);
+
+            state.timeRemaining -= 1;
+            dom.timerDisplay.textContent = `${state.timeRemaining}s`;
+
+            checkGameOver();
+        };
+
+        /**
+         * Displays a new crisis event and sets up choice buttons.
+         */
+        const presentCrisis = () => {
+            dom.choiceButtonsContainer.innerHTML = '';
+            const eventIndex = Math.floor(Math.random() * CRISIS_EVENTS.length);
+            const crisis = CRISIS_EVENTS[eventIndex];
+
+            // Set the main description
+            dom.eventDescription.textContent = crisis.description;
+
+            // Create buttons for each choice
+            crisis.choices.forEach((choice, index) => {
+                const button = document.createElement('button');
+                button.className = 'choice-button p-4 rounded-lg font-semibold text-left';
+                button.textContent = choice.text;
+
+                // Create a summary of changes to display on the button
+                const summary = Object.entries(choice.changes)
+                    .map(([res, val]) => {
+                        const sign = val > 0 ? '+' : '';
+                        // Use tailwind colors for summary
+                        const colorClass = val > 0 ? 'text-accent-green' : 'text-health-red';
+                        return `<span class="${colorClass}">${sign}${val} ${res.charAt(0).toUpperCase() + res.slice(1)}</span>`;
+                    }).join(' | ');
+
+                button.innerHTML = `${choice.text}<br><span class="text-xs mt-1 block opacity-80">${summary}</span>`;
+
+                button.onclick = () => handleChoice(choice);
+                dom.choiceButtonsContainer.appendChild(button);
+            });
+        };
+
+        /**
+         * Handles the player's choice and updates the game state.
+         * @param {object} choice - The chosen option object.
+         */
+        const handleChoice = (choice) => {
+            // Disable buttons to prevent double-clicking or re-choice
+            Array.from(dom.choiceButtonsContainer.children).forEach(btn => btn.disabled = true);
+
+            // Apply resource changes
+            Object.entries(choice.changes).forEach(([resource, change]) => {
+                updateResource(resource, change);
+            });
+
+            // Display result message briefly, then present new crisis
+            // Updated color here to match the new theme
+            dom.eventDescription.innerHTML = `<span class="text-fuel-yellow font-bold">DECISION MADE:</span> ${choice.result}`;
+
+            // Check for Game Over immediately after choice
+            if (!checkGameOver()) {
+                // If not game over, wait a moment and show the next crisis
+                setTimeout(presentCrisis, 3000); // 3-second pause to read result
+            }
+        };
+
+        /**
+         * Checks for win or loss conditions.
+         * @returns {boolean} True if the game is over, false otherwise.
+         */
+        const checkGameOver = () => {
+            if (!state.gameActive) return false;
+
+            let title, message, isWin = false;
+
+            if (state.fuel <= 0) {
+                // Explicit "YOU LOST" message
+                title = "YOU LOST: THE LIGHT FAILS";
+                message = "The light sputtered out. The rescue ship, unable to find the shore in the storm, sailed past. Your beacon is dark, and you are stranded.";
+            } else if (state.health <= 0) {
+                // Explicit "YOU LOST" message
+                title = "YOU LOST: THE TOWER FALLS";
+                message = "The structural integrity failed. The storm tears the lighthouse apart. The light is gone, and so is your sanctuary.";
+            } else if (state.morale <= 0) {
+                // Explicit "YOU LOST" message
+                title = "YOU LOST: A BROKEN SPIRIT";
+                message = "The endless struggle broke your mind. You abandon your post and the light, giving up hope just before the dawn.";
+            } else if (state.timeRemaining <= 0) {
+                title = "VICTORY: RESCUE ARRIVES!";
+                message = "Against all odds, you kept the light burning, the structure standing, and your mind sharp. The ship has found you! Your sacrifices were not in vain.";
+                isWin = true;
+            }
+
+            if (title) {
+                endGame(title, message, isWin);
+                return true;
+            }
+            return false;
+        };
+
+        /**
+         * Cleans up the game and displays the final modal.
+         * @param {string} title - Title for the modal.
+         * @param {string} message - Message for the modal.
+         * @param {boolean} isWin - Whether the player won.
+         */
+        const endGame = (title, message, isWin) => {
+            state.gameActive = false;
+            state.intervals.forEach(clearInterval);
+
+            dom.modalTitle.textContent = title;
+            dom.modalMessage.textContent = message;
+
+            if (isWin) {
+                // Green/Blue for Victory
+                dom.modalContent.style.boxShadow = '0 0 60px rgba(46, 204, 113, 1)';
+                dom.modalContent.style.borderColor = tailwind.config.theme.extend.colors['accent-green'];
+                dom.modalTitle.classList.add('text-accent-green');
+                dom.modalTitle.classList.remove('text-health-red');
+            } else {
+                // Vibrant Red for Loss/Crisis
+                dom.modalContent.style.boxShadow = '0 0 60px rgba(255, 65, 54, 1)';
+                dom.modalContent.style.borderColor = tailwind.config.theme.extend.colors['health-red'];
+                dom.modalTitle.classList.add('text-health-red');
+                dom.modalTitle.classList.remove('text-accent-green');
+            }
+
+            dom.modal.style.display = 'flex';
+        };
+
+        /**
+         * Initializes and starts the game loop.
+         */
+        const startGame = () => {
+            // Reset state
+            state.fuel = MAX_RESOURCE;
+            state.health = MAX_RESOURCE;
+            state.morale = MAX_RESOURCE;
+            state.timeRemaining = INITIAL_TIME;
+            state.gameActive = true;
+            dom.startButton.style.display = 'none';
+            dom.modal.style.display = 'none'; // Ensure modal is hidden
+
+            // Initial resource updates (uses silent=true to set initial bars)
+            updateResource('fuel', 0, true);
+            updateResource('health', 0, true);
+            updateResource('morale', 0, true);
+            dom.timerDisplay.textContent = `${state.timeRemaining}s`;
+
+            // Start the periodic drain (every 1 second)
+            const drainInterval = setInterval(drainResources, 1000);
+            state.intervals.push(drainInterval);
+
+            // Start the crisis event loop (every 15-20 seconds)
+            // Use slightly random interval for better experience
+            const crisisIntervalFunction = () => {
+                if (state.gameActive) {
+                    presentCrisis();
+                    const nextCrisisTime = (Math.random() * 5000) + 15000; // 15 to 20 seconds
+                    state.intervals.push(setTimeout(crisisIntervalFunction, nextCrisisTime));
+                }
+            };
+
+            // Start the crisis loop
+            const initialCrisisTime = (Math.random() * 5000) + 5000; // First crisis in 5-10 seconds
+            state.intervals.push(setTimeout(crisisIntervalFunction, initialCrisisTime));
+
+
+            // Initial prompt setup is handled in window.onload, so no immediate presentCrisis here
+            // The crisis loop will trigger the first one.
+        };
+
+        // --- EVENT LISTENERS ---
+        window.onload = () => {
+             // Set up the start button listener
+            dom.startButton.onclick = startGame;
+            // Initially, show only the starting text, hide choices
+            dom.eventDescription.textContent = "A sudden, violent storm has hit the coast. The old lighthouse creaks under the strain. Click 'Start The Watch' to face your first dilemma.";
+        };
+
+    </script>
+</body>
+</html>
+
